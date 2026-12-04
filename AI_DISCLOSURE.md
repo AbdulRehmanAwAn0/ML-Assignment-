@@ -26,3 +26,8 @@ I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting script
 
 ## Task B2 — Predicting Wine Critic Scores from Tasting Notes and Metadata
 I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and Markdown structuring. The following parts were generated or substantially assisted by AI: notebook structure/cells and ColumnTransformer/ablation code. I verified this content by executing all notebook cells top-to-bottom in Python 3.11 and checking every reported metric against the notebook outputs and scikit-learn documentation. All experiments, results, and analysis in this task were produced and checked by me, and I take full responsibility for this work.
+
+---
+
+## Task B3 — Predicting Star Ratings of E-Commerce Clothing Reviews
+I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and Markdown structuring. The following parts were generated or substantially assisted by AI: notebook structure/cells and ColumnTransformer/ablation/3-class reframing code. I verified this content by executing all notebook cells top-to-bottom in Python 3.11 and checking every reported metric against the notebook outputs and scikit-learn documentation. All experiments, results, and analysis in this task were produced and checked by me, and I take full responsibility for this work.

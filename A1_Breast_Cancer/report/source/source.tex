@@ -1,0 +1,138 @@
+\documentclass[10pt,conference,a4paper]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[top=1.35cm, bottom=1.35cm, left=1.35cm, right=1.35cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{titlesec}
+
+% Tight vertical spacing so the entire report fits strictly on 2 pages
+\titlespacing*{\section}{0pt}{4pt plus 1pt minus 1pt}{1.5pt plus 1pt minus 1pt}
+\titlespacing*{\subsection}{0pt}{3pt plus 1pt minus 1pt}{1pt plus 1pt minus 1pt}
+\setlength{\textfloatsep}{3pt plus 1pt minus 1pt}
+\setlength{\intextsep}{3pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{1.5pt}
+\setlength{\belowcaptionskip}{1.5pt}
+\linespread{0.95}
+
+\title{\vspace{-0.5cm}\footnotesize THE UNIVERSITY OF LAHORE --- DEPARTMENT OF INTELLIGENT SYSTEMS\\
+AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE (FALL 2026)\\[1pt]
+\Large \textbf{Task A1: Breast Cancer Diagnosis from Cell-Nucleus Measurements}}
+
+\author{\IEEEauthorblockN{\textbf{Abdul Rehman} \quad Roll No: \textbf{70150542} \quad Section: \textbf{A}}
+\IEEEauthorblockA{\footnotesize Repository: \url{https://github.com/AbdulRehmanAwAn0/AI101-ML-Assignment-70150542} \quad Instructor: Dr. Muhammad Awais}}
+
+\begin{document}
+\maketitle
+\vspace{-0.55cm}
+
+\section{Introduction}
+Accurate differentiation between malignant and benign breast tumors is vital in clinical oncology, as missed cancers delay life-saving therapy while false positives cause unnecessary biopsies. Machine learning on digitized fine-needle aspirate (FNA) imagery offers rapid, objective screening support. We evaluated three supervised model families on cell-nucleus measurements using a leak-free pipeline and threshold calibration. Our main finding is that Logistic Regression achieved the best test generalization (F1 $= 0.9639$, ROC-AUC $= 0.9960$) while lowering false negatives to $2$ at $\ge 0.95$ recall.
+
+\section{Problem Statement}
+Given a feature vector $\mathbf{x} \in \mathbb{R}^{30}$ of nuclear morphology measurements from an FNA slide, we learn a binary classifier $f: \mathbb{R}^{30} \rightarrow \{0, 1\}$, where $y = 1$ denotes \textit{malignant} (positive) and $y = 0$ denotes \textit{benign}. Because a false negative (missed malignancy) is far costlier than a false positive, success is evaluated via malignant \textbf{Recall}, \textbf{F1-score}, and \textbf{ROC-AUC}, subject to achieving malignant $\text{Recall} \ge 0.95$.
+
+\section{Dataset Used}
+We use the \textit{Breast Cancer Wisconsin (Diagnostic)} dataset (\texttt{wdbc.data}) from the UCI ML Repository (ID 17, CC BY 4.0) \cite{street1993,dua2019}, containing $N = 569$ samples across 32 columns. Ten nuclear traits (\textit{radius, texture, perimeter, area, smoothness, compactness, concavity, concave points, symmetry, fractal dimension}) are recorded via their \textit{mean}, \textit{standard error}, and \textit{worst}} values. During cleaning, column headers were assigned, the non-predictive \texttt{id} column was dropped, and labels were encoded as malignant $= 1$, benign $= 0$ ($d = 30$ numeric features, zero missing values).
+
+\section{Dataset Statistics}
+Table~\ref{tab:stats} summarizes the dataset and split counts. EDA (Fig.~\ref{fig:eda}) shows moderate class imbalance ($37.3\%$ malignant) and strong collinearity among size features (\textit{radius mean, perimeter mean, area mean} have $r > 0.98$; $21$ pairs exceed $|r| > 0.90$).
+
+\begin{table}[h]
+\centering
+\caption{Dataset Summary Statistics (Task A1)}
+\label{tab:stats}
+\scriptsize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Property} & \textbf{Value} \\ \midrule
+Samples (after cleaning) & 569 (0 removed) \\
+Features (numeric / cat. / text) & 30 / 0 / 0 \\
+Target & Binary: Malignant (1), Benign (0) \\
+Class distribution & 212 Malignant (37.3\%), 357 Benign (62.7\%) \\
+Missing values & 0.0\% (0 missing entries) \\
+Train / Test split (80/20) & 455 train (170 mal.) / 114 test (42 mal.) \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\columnwidth, height=3.0cm, keepaspectratio]{fig1_eda_a1.png}
+\caption{(a) Class distribution ($37.3\%$ malignant); (b) Pearson correlation heatmap of the 10 mean nuclear features.}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+We compare three supervised binary classifiers inside a \texttt{scikit-learn} \texttt{Pipeline} with \texttt{StandardScaler} \cite{pedregosa2011}: (1) \textbf{Logistic Regression} (L2-regularized linear baseline), (2) \textbf{SVM (RBF)} (non-linear kernel boundary), and (3) \textbf{Random Forest} (tree ensemble).
+
+\subsection{Data Split Approach}
+Using a stratified $80/20$ split ($455$ train / $114$ test, \texttt{SEED = 42}), hyperparameters were tuned via 5-fold \texttt{StratifiedKFold} CV optimizing malignant F1. Fitting \texttt{StandardScaler} inside each fold prevented data leakage; the test set was evaluated once.
+
+\subsection{Parameter Settings}
+Table~\ref{tab:params} details the \texttt{GridSearchCV} ranges and selected values.
+
+\begin{table}[h]
+\centering
+\caption{Hyperparameter Search Space and Selected Values}
+\label{tab:params}
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Model} & \textbf{Search Space} & \textbf{Selected} \\ \midrule
+Logistic Reg. & $C \in \{0.01, 0.1, 1, 10, 100\}$ & $C = 1.0$ \\
+SVM (RBF) & $C \in \{0.1, 1, 10, 50\}$, $\gamma \in \{\text{scale}, 0.01, 0.001\}$ & $C = 10.0, \gamma = 0.01$ \\
+Random Forest & $n_{\text{est}} \in \{100, 200\}$, $\text{depth} \in \{\text{None}, 5, 10\}$ & $n_{\text{est}}=200, d=\text{None}$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+Table~\ref{tab:results} reports 5-fold CV F1 and test-set metrics at threshold $\tau = 0.50$. Fig.~\ref{fig:results} shows the ROC curves and calibrated confusion matrix.
+
+\begin{table}[h]
+\centering
+\caption{Test-Set Performance ($\tau = 0.50$). Best in Bold.}
+\label{tab:results}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Model} & \textbf{CV F1} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{AUC} \\ \midrule
+\textbf{Logistic Reg.} & \textbf{0.9731$\pm$0.0135} & \textbf{0.9737} & \textbf{0.9756} & \textbf{0.9524} & \textbf{0.9639} & \textbf{0.9960} \\
+SVM (RBF) & 0.9672$\pm$0.0168 & 0.9737 & 1.0000 & 0.9286 & 0.9630 & 0.9947 \\
+Random Forest & 0.9465$\pm$0.0214 & 0.9561 & 0.9744 & 0.9048 & 0.9383 & 0.9929 \\ \bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\columnwidth, height=3.0cm, keepaspectratio]{fig2_results_a1.png}
+\caption{(a) Test-set ROC curves; (b) Logistic Regression confusion matrix at threshold $\tau = 0.48$ ($\text{Recall} \ge 0.95$).}
+\label{fig:results}
+\end{figure}
+
+\subsection{Analysis}
+\textbf{Best Model \& Accuracy Trap:} Logistic Regression performed best (F1 $= 0.9639$, AUC $= 0.9960$) because standardized nuclear features are nearly linearly separable. Accuracy alone is misleading: predicting all cases as benign yields $62.7\%$ accuracy while missing $100\%$ of cancers.
+
+\textbf{Threshold Study:} Lowering the threshold from $\tau = 0.50$ to $\tau = 0.48$ maintained malignant recall at $0.9524$ ($\ge 0.95$), keeping false negatives at $2$ with zero precision loss ($0.9756$, $1$ false positive), whereas lowering further to $\tau = 0.35$ achieves $0.9762$ recall ($1$ FN) at $0.9535$ precision ($2$ FPs).
+
+\textbf{Features \& Ablation:} Standardized weights and Gini importances highlight \textit{texture worst}, \textit{radius se}, \textit{concave points worst}, and \textit{area worst}. Dropping $21$ collinear features ($|r| > 0.90$) yielded test F1 $= 0.9639$ and AUC $= 0.9954$, confirming L2 regularization handles redundancy.
+
+\section{Conclusion}
+Regularized linear/kernel classifiers in a leak-free pipeline accurately classify breast masses, and threshold tuning achieves $\ge 0.95$ recall with minimal precision trade-off, outperforming axis-aligned tree splits. Future work includes Platt probability calibration across multi-center cohorts.
+
+\section*{AI Use Disclosure}
+\footnotesize
+I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE LaTeX layout formatting. Assisted parts: Colab cells and LaTeX structure. Verified by executing all cells top-to-bottom in Colab and checking every reported metric against notebook outputs. All experiments, results, and analysis were produced and verified by me, and I take full responsibility.
+
+\begin{thebibliography}{9}
+\scriptsize
+\bibitem{street1993} W. N. Street, W. H. Wolberg, and O. L. Mangasarian, ``Nuclear feature extraction for breast tumor diagnosis,'' in \textit{Proc. IS\&T/SPIE}, vol. 1905, pp. 861--870, 1993.
+\bibitem{dua2019} D. Dua and C. Graff, ``UCI ML Repository: Breast Cancer Wisconsin (Diagnostic),'' 2019. [Online]. Available: \url{https://archive.ics.uci.edu/dataset/17}
+\bibitem{pedregosa2011} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, vol. 12, pp. 2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}

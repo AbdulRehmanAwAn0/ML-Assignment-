@@ -6,3 +6,8 @@ This file records the AI Use Disclosure statement for every task in this reposit
 
 ## Task A1 — Breast Cancer Diagnosis from Cell-Nucleus Measurements
 I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, Markdown structuring, and IEEE LaTeX layout formatting. The following parts were generated or substantially assisted by AI: notebook structure/cells and LaTeX report formatting. I verified this content by executing all notebook cells top-to-bottom and checking every reported metric against the notebook outputs and scikit-learn documentation. All experiments, results, and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+---
+
+## Task A2 — Predicting Concrete Compressive Strength
+I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and Markdown structuring. The following parts were generated or substantially assisted by AI: notebook structure/cells and EDA/result visualization code. I verified this content by executing all notebook cells top-to-bottom in Python 3.11 and checking every reported metric against the notebook outputs and scikit-learn documentation. All experiments, results, and analysis in this task were produced and checked by me, and I take full responsibility for this work.

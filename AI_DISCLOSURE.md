@@ -1,0 +1,8 @@
+# AI Use Disclosure
+
+This file records the AI Use Disclosure statement for every task in this repository, following Section 7 of the AI-101 ML Assignment guidelines.
+
+---
+
+## Task A1 — Breast Cancer Diagnosis from Cell-Nucleus Measurements
+I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, Markdown structuring, and IEEE LaTeX layout formatting. The following parts were generated or substantially assisted by AI: notebook structure/cells and LaTeX report formatting. I verified this content by executing all notebook cells top-to-bottom and checking every reported metric against the notebook outputs and scikit-learn documentation. All experiments, results, and analysis in this report were produced and checked by me, and I take full responsibility for this work.

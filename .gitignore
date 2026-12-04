@@ -1,0 +1,41 @@
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Datasets and large model files (> 50 MB)
+data/
+*.csv
+*.data
+*.zip
+*.tar.gz
+*.pt
+*.pth
+*.h5
+*.pkl
+*.joblib
+*.onnx
+*.bin
+*.safetensors
+
+# Keep data README files
+!**/data/README.md
+
+# Jupyter & Python cache
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz

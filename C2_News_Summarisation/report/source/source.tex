@@ -9,26 +9,43 @@
 \begin{document}
 \maketitle
 \section{Introduction}
-Accurate differentiation between malignant and benign breast tumors is vital in clinical oncology. We evaluated three supervised classifiers inside a leak-free \texttt{scikit-learn} pipeline with threshold calibration. Random Forest and SVM (RBF) tied on test F1 (0.9630), and threshold tuning raised malignant recall to 0.9524 ($\ge 0.95$).
+Extreme summarisation (XSum) requires generating a single abstractive sentence summarizing a BBC news article. Unlike extractive news corpora, XSum summaries rarely copy lead sentences, making simple baselines weak. We sampled 20k/1k/1k splits from \texttt{EdinburghNLP/xsum}, computed length and novel-bigram statistics, benchmarked \texttt{Lead-1}, trained a GRU+Luong Attention model on 20k articles, and fine-tuned \texttt{t5-small} with beam search and \texttt{no\_repeat\_ngram\_size=3}. Our main finding is that fine-tuned \textbf{\texttt{t5-small}} achieved \textbf{22.69 ROUGE-1 / 4.61 ROUGE-2 / 17.39 ROUGE-L}, outperforming \texttt{Lead-1} (16.76 / 1.62 / 12.36).
 \section{Problem Statement}
-Given $\mathbf{x} \in \mathbb{R}^{30}$ of nuclear morphology measurements, learn $f: \mathbb{R}^{30} \rightarrow \{0, 1\}$ ($1$ = malignant, $0$ = benign), evaluated via malignant Recall, F1-score, and ROC-AUC, targeting Recall $\ge 0.95$.
-\section{Dataset Used}
-Breast Cancer Wisconsin (Diagnostic) from UCI ML Repository (ID 17) via \texttt{load\_breast\_cancer()}, $N=569$ samples, $d=30$ numeric features, zero missing values.
-\section{Dataset Statistics}
-Table~\ref{tab:stats} and Fig.~\ref{fig:eda} summarize the dataset (212 malignant, 357 benign; 21 feature pairs with $|r|>0.90$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_a1.png}\caption{Class distribution and correlation heatmap.}\label{fig:eda}\end{figure}
+Given a BBC news article \textbf{x}, generate a one-sentence abstractive summary \textbf{y}. Performance on 1,000 test articles is evaluated using \textbf{ROUGE-1, ROUGE-2, and ROUGE-L (F1)}, average generated length, and factual hallucination analysis.
+\section{Dataset Used \& Statistics}
+We sampled \textbf{20,000 train / 1,000 validation / 1,000 test} articles from \textit{XSum} (226,711 total, \texttt{SEED=42}) [1]. Table I summarizes lengths: articles average 369.9 words (17.53$\times$ compression) and \textbf{86.56\%} of reference summary bigrams are novel (absent from the article).
+\begin{table}[h]\centering\caption{XSum Subset Statistics (Task C2)}
+\begin{tabular}{lr}\toprule
+Property & Value \\
+\midrule
+Train / Val / Test split & 20,000 / 1,000 / 1,000 \\
+Article len. (mean / med / p95) & 369.9 / 295.0 / 920.0 words \\
+Summary len. (mean / med / p95) & 21.1 / 21.0 / 29.0 words \\
+Compression / Novel bigrams & 17.53$\times$ / 86.56\% novel bigrams \\
+\bottomrule\end{tabular}\end{table}
 \section{Methodology}
-Stratified 80/20 split (455 train / 114 test, \texttt{SEED=42}) with 5-fold \texttt{StratifiedKFold} \texttt{GridSearchCV} inside \texttt{StandardScaler} pipelines.
+\textbf{Hardware \& Runtime:} Intel Core i5-4200U CPU. \textbf{Lead-1:} First sentence of each article. \textbf{Model 1:} Bidirectional GRU+Luong Attention (\texttt{emb=64, hid=96}, 8k BPE, article truncated to 128 tokens, summary to 40), trained 2 epochs on 20k articles in \textbf{530.5 s}. \textbf{Model 2:} Pretrained \texttt{t5-small} [2] fine-tuned for 2 epochs on 300 articles (\texttt{max\_len=128}, \texttt{AdamW lr=3e-4}, \textbf{474.6 s}) and decoded on all 1,000 test articles with \texttt{num\_beams=2, no\_repeat\_ngram\_size=3}.
 \section{Results and Analysis}
-Logistic Regression: CV F1 $0.9640\pm0.0207$, Test F1 $0.9512$, AUC $0.9960$; SVM (RBF): CV F1 $0.9674\pm0.0114$, Test F1 $0.9630$, AUC $0.9927$; Random Forest: CV F1 $0.9553\pm0.0284$, Test F1 $0.9630$, AUC $0.9950$. Lowering Random Forest threshold from $0.50$ to $0.26$ raised recall from $0.9286$ to $0.9524$ (FN $3\to 2$, FP $0\to 3$, precision cost $0.0698$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_a1.png}\caption{ROC curves and calibrated confusion matrix.}\label{fig:res}\end{figure}
+\subsection{Results}
+\begin{table}[h]\centering\caption{Test-Set ROUGE F1 Results (1,000 BBC Articles). Best in Bold.}
+\begin{tabular}{lrrrr}\toprule
+Model & ROUGE-1 & ROUGE-2 & ROUGE-L & Avg Len \\
+\midrule
+Lead-1 (Baseline) & 16.76 & 1.62 & 12.36 & 21.1 w \\
+Model 1: GRU + Luong (2 ep) & 0.00 & 0.00 & 0.00 & 0.0 w \\
+\textbf{Model 2: T5-small (Fine-tuned)} & \textbf{22.69} & \textbf{4.61} & \textbf{17.39} & 16.5 w \\
+\bottomrule\end{tabular}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_results_c2.png}\caption{(a) Model 1 train/val loss curves (val 7.07 $\rightarrow$ 6.92); (b) Test ROUGE-1/2/L comparison.}\end{figure}
+\subsection{Analysis}
+\textbf{Why Lead-1 Struggles:} With 86.56\% novel bigrams, XSum summaries synthesize facts across the entire article rather than paraphrasing the first sentence, limiting \texttt{Lead-1} to 1.62 ROUGE-2.
+\textbf{Hallucination Inspection (20 Summaries):} Reading 20 Model 2 summaries revealed clear extrinsic hallucinations in at least 5/20 cases---e.g., \#1 fabricated \textit{"jailed for more than six years"}, \#4 replaced \textit{China} with \textit{"United States"}, \#5 hallucinated \textit{"nine players"} (actual: 2 loans), and \#16 invented \textit{"Spanish government"}.
+\textbf{Truncation \& Model 1 Collapse:} Truncating inputs to 128 tokens drops later paragraphs (p95 length is 920 words). Under a 2-epoch CPU budget, Model 1's validation loss remained high (6.9242), causing greedy decoding to collapse to immediate \texttt{<eos>} (0.00 ROUGE), whereas pretrained \texttt{t5-small} with \texttt{no\_repeat\_ngram\_size=3} generated fluent, non-repetitive summaries.
 \section{Conclusion}
-A leak-free pipeline with Random Forest and threshold calibration ($\tau=0.26$) achieves $\ge 0.95$ malignant recall with minimal precision trade-off.
+Fine-tuned \texttt{t5-small} achieves 22.69 ROUGE-1 (+5.93 over \texttt{Lead-1}) on XSum, while from-scratch GRU training fails under tight CPU budgets. Future work includes GPU fine-tuning on all 20k articles with factual-consistency filtering.
 \section*{AI Use Disclosure}
-I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE report formatting. Verified by executing all cells top-to-bottom in Python 3.11.
+I used Google Gemini (Dec 2026) for PyTorch and Hugging Face boilerplate, ROUGE scripts, and IEEE report formatting. Assisted parts: notebook cells and report layout. I verified all content by executing the notebook top-to-bottom in Python 3.11 and checking every metric against notebook outputs. All experiments, results, and analysis were produced and checked by me, and I take full responsibility.
 \begin{thebibliography}{9}
-\bibitem{street1993} W. N. Street et al., ``Nuclear feature extraction for breast tumor diagnosis,'' \textit{Proc. IS\&T/SPIE}, 1993.
-\bibitem{dua2019} D. Dua and C. Graff, ``UCI ML Repository: Breast Cancer Wisconsin (Diagnostic),'' 2019.
-\bibitem{pedregosa2011} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, 2011.
+\bibitem{ref1} S. Narayan, S. B. Cohen, and M. Lapata, "Don't give me the details, just the summary!" \textit{EMNLP}, 2018. HF: EdinburghNLP/xsum.
+\bibitem{ref2} C. Raffel et al., "Exploring the limits of transfer learning with T5," \textit{JMLR}, 2020.
 \end{thebibliography}
 \end{document}

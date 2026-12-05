@@ -9,26 +9,38 @@
 \begin{document}
 \maketitle
 \section{Introduction}
-Accurate differentiation between malignant and benign breast tumors is vital in clinical oncology. We evaluated three supervised classifiers inside a leak-free \texttt{scikit-learn} pipeline with threshold calibration. Random Forest and SVM (RBF) tied on test F1 (0.9630), and threshold tuning raised malignant recall to 0.9524 ($\ge 0.95$).
+Image captioning translates visual scenes into natural-language descriptions. Splitting strictly \textbf{by image} is essential so none of an image's five reference captions leak between training and test splits. We split Flickr8k (8,091 images) into 6,000 / 1,000 / 1,091 image sets, cached frozen ImageNet-pretrained features from \textbf{EfficientNet-B0} and \textbf{MobileNetV2}, trained Merge-LSTM decoders, and compared greedy vs. beam search (\textit{k}=3, 5). Our main finding is that \textbf{MobileNetV2 + Beam (\textit{k}=3)} achieved \textbf{58.71 BLEU-1 / 18.37 BLEU-4} (tied closely with EfficientNet-B0 Beam \textit{k}=5 at 18.24 BLEU-4), while beam search consistently reduced distinct-word diversity.
 \section{Problem Statement}
-Given $\mathbf{x} \in \mathbb{R}^{30}$ of nuclear morphology measurements, learn $f: \mathbb{R}^{30} \rightarrow \{0, 1\}$ ($1$ = malignant, $0$ = benign), evaluated via malignant Recall, F1-score, and ROC-AUC, targeting Recall $\ge 0.95$.
-\section{Dataset Used}
-Breast Cancer Wisconsin (Diagnostic) from UCI ML Repository (ID 17) via \texttt{load\_breast\_cancer()}, $N=569$ samples, $d=30$ numeric features, zero missing values.
-\section{Dataset Statistics}
-Table~\ref{tab:stats} and Fig.~\ref{fig:eda} summarize the dataset (212 malignant, 357 benign; 21 feature pairs with $|r|>0.90$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_a1.png}\caption{Class distribution and correlation heatmap.}\label{fig:eda}\end{figure}
+Given an RGB image \textit{I} with cached CNN vector \textbf{v} $\in$ $\mathbb{R}$$^{\text{1280}}$, learn a conditional decoder \textit{P}(\textit{w}$_{\text{1}}$, …, \textit{w$_{\text{T}}$} | \textbf{v}) evaluated via \textbf{Corpus BLEU-1…4} against 5 human references per test image.
+\section{Dataset Used \& Preprocessing}
+We use \textit{Flickr8k} [1] (8,091 images $\times$ 5 captions = 40,455 captions), split by image (\texttt{SEED=42}) into 6,000 train / 1,000 val / 1,091 test. Captions were lowercased, stripped of punctuation, and wrapped with \texttt{<start>/<end>}. Training captions average 10.77 words (median 10.0, p95 17.0); thresholding at \texttt{min\_freq=5} reduced vocabulary from \textbf{7,697} to \textbf{2,566} tokens (Fig. 1).
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_c3.png}\caption{(a) Training caption length distribution; (b) Top 12 frequent words (led by \textit{a, in, the, on, dog}).}\end{figure}
 \section{Methodology}
-Stratified 80/20 split (455 train / 114 test, \texttt{SEED=42}) with 5-fold \texttt{StratifiedKFold} \texttt{GridSearchCV} inside \texttt{StandardScaler} pipelines.
+\textbf{Hardware \& Caching:} Intel Core i5-4200U CPU; frozen \texttt{EfficientNet-B0} and \texttt{MobileNetV2} 1280-d features were cached to disk once. \textbf{Merge Architecture [2]:} \texttt{Linear(1280, 192)} image projection + \texttt{Embedding(2566, 128)$\rightarrow$LSTM(192)} combined via \texttt{ReLU(img + lstm)}, trained 6 epochs (\texttt{Adam lr=2e-3}, batch 256; M1: 723.1 s, M2: 674.5 s).
 \section{Results and Analysis}
-Logistic Regression: CV F1 $0.9640\pm0.0207$, Test F1 $0.9512$, AUC $0.9960$; SVM (RBF): CV F1 $0.9674\pm0.0114$, Test F1 $0.9630$, AUC $0.9927$; Random Forest: CV F1 $0.9553\pm0.0284$, Test F1 $0.9630$, AUC $0.9950$. Lowering Random Forest threshold from $0.50$ to $0.26$ raised recall from $0.9286$ to $0.9524$ (FN $3\to 2$, FP $0\to 3$, precision cost $0.0698$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_a1.png}\caption{ROC curves and calibrated confusion matrix.}\label{fig:res}\end{figure}
+\subsection{Results}
+\begin{table}[h]\centering\caption{Test Corpus BLEU-1..4 \& Distinct Words (1,091 Images). Best in Bold.}
+\begin{tabular}{lrrrrr}\toprule
+Model \& Decoding & B-1 & B-2 & B-3 & B-4 & Dist. W \\
+\midrule
+M1 (EffNet-B0) Greedy & 56.71 & 38.63 & 24.66 & 15.63 & \textbf{189} \\
+M1 (EffNet-B0) Beam \textit{k}=3 & 58.70 & 40.47 & 26.82 & 17.58 & 186 \\
+M1 (EffNet-B0) Beam \textit{k}=5 & 58.70 & 40.65 & 27.40 & 18.24 & 184 \\
+M2 (MobileNetV2) Greedy & 58.11 & 39.49 & 25.50 & 16.40 & 165 \\
+\textbf{M2 (MobileNetV2) Beam \textit{k}=3} & \textbf{58.71} & \textbf{40.72} & \textbf{27.47} & \textbf{18.37} & 162 \\
+M2 (MobileNetV2) Beam \textit{k}=5 & 58.43 & 40.31 & 27.26 & 18.34 & 161 \\
+\bottomrule\end{tabular}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_c3.png}\caption{(a) Train/val loss curves (val \textasciitilde{}2.89); (b) Corpus BLEU-1..4 across models and decoding.}\end{figure}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig3_examples_c3.png}\caption{Six qualitative test examples (3 good, 3 poor) comparing reference, M1, and M2 captions.}\end{figure}
+\subsection{Analysis}
+\textbf{Beam Search \& Generic Captions:} Beam search improves BLEU-4 by +2.0--2.6 points over greedy (e.g., M1: 15.63 $\rightarrow$ 18.24), but lowers distinct words (M1: 189 $\rightarrow$ 184; M2: 165 $\rightarrow$ 161), confirming more generic phrasing. Using only 161--189 distinct words out of 2,566 reflects MLE mode collapse toward safe templates (\textit{"a dog is running through the grass"}).
+\textbf{Common Errors (Fig. 3):} While M1 exactly matched \textit{"a black and white dog jumps over a hurdle"} (Good 1), pooled features lose spatial detail---causing counting errors (\textit{"two children"} for one boy, Poor 3), attribute hallucinations (\textit{"in a blue shirt"} on a bare-chested man, Poor 2), and action/sport swaps (\textit{"football"} vs. \textit{"baseball"}, Poor 1).
 \section{Conclusion}
-A leak-free pipeline with Random Forest and threshold calibration ($\tau=0.26$) achieves $\ge 0.95$ malignant recall with minimal precision trade-off.
+Frozen EfficientNet-B0 and MobileNetV2 features with Merge-LSTM and beam search reach 18.37 BLEU-4 on Flickr8k, trading lexical diversity for grammatical fluency. Future work could add spatial attention (\textit{Show, Attend and Tell}).
 \section*{AI Use Disclosure}
-I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE report formatting. Verified by executing all cells top-to-bottom in Python 3.11.
+I used Google Gemini (Dec 2026) for PyTorch CNN caching, Merge-LSTM boilerplate, decoding scripts, and IEEE report formatting. Assisted parts: notebook cells and report layout. I verified all content by executing the notebook top-to-bottom in Python 3.11 and checking every metric against notebook outputs. All experiments, results, and analysis were produced and checked by me, and I take full responsibility.
 \begin{thebibliography}{9}
-\bibitem{street1993} W. N. Street et al., ``Nuclear feature extraction for breast tumor diagnosis,'' \textit{Proc. IS\&T/SPIE}, 1993.
-\bibitem{dua2019} D. Dua and C. Graff, ``UCI ML Repository: Breast Cancer Wisconsin (Diagnostic),'' 2019.
-\bibitem{pedregosa2011} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, 2011.
+\bibitem{ref1} M. Hodosh, P. Young, and J. Hockenmaier, "Framing image description as a ranking task," \textit{JAIR}, vol. 47, pp. 853--899, 2013.
+\bibitem{ref2} M. Tanti, A. Gatt, and K. P. Camilleri, "What is the role of RNNs in an image caption generator?" \textit{INLG}, 2017.
 \end{thebibliography}
 \end{document}

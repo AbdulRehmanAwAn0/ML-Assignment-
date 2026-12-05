@@ -9,26 +9,47 @@
 \begin{document}
 \maketitle
 \section{Introduction}
-Accurate differentiation between malignant and benign breast tumors is vital in clinical oncology. We evaluated three supervised classifiers inside a leak-free \texttt{scikit-learn} pipeline with threshold calibration. Random Forest and SVM (RBF) tied on test F1 (0.9630), and threshold tuning raised malignant recall to 0.9524 ($\ge 0.95$).
-\section{Problem Statement}
-Given $\mathbf{x} \in \mathbb{R}^{30}$ of nuclear morphology measurements, learn $f: \mathbb{R}^{30} \rightarrow \{0, 1\}$ ($1$ = malignant, $0$ = benign), evaluated via malignant Recall, F1-score, and ROC-AUC, targeting Recall $\ge 0.95$.
-\section{Dataset Used}
-Breast Cancer Wisconsin (Diagnostic) from UCI ML Repository (ID 17) via \texttt{load\_breast\_cancer()}, $N=569$ samples, $d=30$ numeric features, zero missing values.
+Predicting 1--5 star ratings from e-commerce clothing reviews is an imbalanced, ordinal multi-class task heavily skewed toward 5-star reviews. Crucially, \texttt{Recommended IND} must be excluded to prevent target leakage because customers submit it simultaneously with their rating. We evaluated Logistic Regression, Linear SVC, and Random Forest with and without class weighting, ran a structured/text/combined ablation, and tested a 3-class business reframing. Our main finding is that \textbf{Balanced Logistic Regression} achieved the best 5-class \textbf{Macro-F1 (0.4956)}, while 3-class reframing boosted Macro-F1 to \textbf{0.6480} (82.07\% accuracy).
+\section{Problem Statement \& Leakage Rule}
+Given merged \texttt{Title + Review Text}, \texttt{Age}, \texttt{log(1 + Positive Feedback Count)}, \texttt{review\_length}, and product categories (\textit{Division, Department, Class}), predict star rating \textit{y} $\in$ \{1, …, 5\}. Primary metric is \textbf{Macro-F1} alongside Accuracy, Weighted-F1, and Ordinal MAE. \texttt{Recommended IND} is strictly excluded as target leakage.
+\section{Dataset Used \& Cleaning}
+We use \textit{Women's E-Commerce Clothing Reviews} [1] (23,486 raw reviews $\times$ 10 columns). Dropping 845 rows with empty \texttt{Review Text} and removing \texttt{Recommended IND} left \textbf{22,641} clean reviews.
 \section{Dataset Statistics}
-Table~\ref{tab:stats} and Fig.~\ref{fig:eda} summarize the dataset (212 malignant, 357 benign; 21 feature pairs with $|r|>0.90$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_a1.png}\caption{Class distribution and correlation heatmap.}\label{fig:eda}\end{figure}
+Table I and Fig. 1 show severe skew toward 5★ (55.4\%) vs. 1★ (3.6\%) and 2★ (6.8\%). Mean word length peaks at 3★ (67.6 words) vs. 5★ (60.6 words).
+\begin{table}[h]\centering\caption{Dataset Summary Statistics (Task B3)}
+\begin{tabular}{lr}\toprule
+Property & Value \\
+\midrule
+Samples (raw $\rightarrow$ clean) & 23,486 $\rightarrow$ 22,641 (845 empty removed) \\
+Features (num. / cat. / text) & 3 / 3 / 1 (Title + Review Text) \\
+Rating dist. (1★ to 5★) & 821 / 1,549 / 2,823 / 4,908 / 12,540 \\
+Train / Val / Test (70/15/15) & 15,848 / 3,396 / 3,397 (stratified) \\
+\bottomrule\end{tabular}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_b3.png}\caption{(a) Star rating distribution; (b) Review length by rating; (c) Age distribution; (d) Mean rating by department.}\end{figure}
 \section{Methodology}
-Stratified 80/20 split (455 train / 114 test, \texttt{SEED=42}) with 5-fold \texttt{StratifiedKFold} \texttt{GridSearchCV} inside \texttt{StandardScaler} pipelines.
+Inside a \texttt{ColumnTransformer} [2] fitted on training data: numeric features were standardized, product categories were one-hot encoded, and text used 20k-feature TF-IDF bi-grams (\texttt{min\_df=3}). We tuned Logistic Regression, Linear SVC, and Random Forest on validation Macro-F1 with \texttt{class\_weight=None} vs. \texttt{'balanced'}, ran a modality ablation, and re-trained the best model on 3 classes (Negative 1--2, Neutral 3, Positive 4--5).
 \section{Results and Analysis}
-Logistic Regression: CV F1 $0.9640\pm0.0207$, Test F1 $0.9512$, AUC $0.9960$; SVM (RBF): CV F1 $0.9674\pm0.0114$, Test F1 $0.9630$, AUC $0.9927$; Random Forest: CV F1 $0.9553\pm0.0284$, Test F1 $0.9630$, AUC $0.9950$. Lowering Random Forest threshold from $0.50$ to $0.26$ raised recall from $0.9286$ to $0.9524$ (FN $3\to 2$, FP $0\to 3$, precision cost $0.0698$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_a1.png}\caption{ROC curves and calibrated confusion matrix.}\label{fig:res}\end{figure}
+\subsection{Results \& Ablation}
+\begin{table}[h]\centering\caption{Test-Set Results (\textit{N} = 3,397): 5-Class, Ablation, and 3-Class Reframing.}
+\begin{tabular}{lrrrr}\toprule
+Model / Setting & Acc. & Macro-F1 & W-F1 & Ord. MAE \\
+\midrule
+LogReg (None / \textbf{Balanced}) & 0.6576 / 0.6409 & 0.4422 / \textbf{0.4956} & 0.6326 / 0.6490 & 0.4301 / 0.4380 \\
+LinearSVC (None / Balanced) & 0.6473 / \textbf{0.6576} & 0.4354 / 0.4822 & 0.6269 / \textbf{0.6503} & 0.4477 / \textbf{0.4295} \\
+RF (None / Balanced) & 0.5655 / 0.6226 & 0.1764 / 0.4573 & 0.4224 / 0.6119 & 0.7713 / 0.4778 \\
+Ablation: Struct. / Text & 0.2808 / 0.6350 & 0.2034 / 0.4848 & 0.3214 / 0.6435 & 1.4731 / 0.4454 \\
+\textbf{3-Class (Neg/Neu/Pos)} & \textbf{0.8207} & \textbf{0.6480} & \textbf{0.8313} & --- \\
+\bottomrule\end{tabular}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_b3.png}\caption{(a) 5$\times$5 confusion matrix (Balanced LogReg); (b) 3$\times$3 confusion matrix (Neg/Neu/Pos reframing).}\end{figure}
+\subsection{Analysis}
+\textbf{Adjacent Rating Confusion:} Fig. 2a shows dominant confusion between \textbf{4★ and 5★} (and 3★ vs. 4★). This reflects \textit{label ambiguity} rather than modelling failure: customers write glowing reviews (e.g., \textit{"love this dress! The large is perfect..."}) yet assign 4★ instead of 5★.
+\textbf{Structured Features \& 3-Class Business Value:} Structured features alone yield 0.2034 Macro-F1; adding them to text yields a small gain (+0.0108 Macro-F1 over text-only 0.4848). Reframing to 3 classes eliminates 4★/5★ boundary noise, raising Macro-F1 to 0.6480 (Positive F1 0.9289, Negative F1 0.5572)---directly actionable for support triage. Misclassifications also arise from mixed praise/criticism (e.g., a 2★ review praising \textit{"great style and beautiful light fabric"} despite being \textit{"absolutely see-thru"}).
 \section{Conclusion}
-A leak-free pipeline with Random Forest and threshold calibration ($\tau=0.26$) achieves $\ge 0.95$ malignant recall with minimal precision trade-off.
+Balanced Logistic Regression achieves 0.4956 5-class Macro-F1 without target leakage, and 3-class reframing boosts Macro-F1 to 0.6480 (82.07\% accuracy). Future work could apply ordinal regression or fine-tuned transformers.
 \section*{AI Use Disclosure}
-I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE report formatting. Verified by executing all cells top-to-bottom in Python 3.11.
+I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE report formatting. Assisted parts: notebook cells and report layout. I verified all content by executing the notebook top-to-bottom in Python 3.11 and checking every metric against notebook outputs. All experiments, results, and analysis were produced and checked by me, and I take full responsibility.
 \begin{thebibliography}{9}
-\bibitem{street1993} W. N. Street et al., ``Nuclear feature extraction for breast tumor diagnosis,'' \textit{Proc. IS\&T/SPIE}, 1993.
-\bibitem{dua2019} D. Dua and C. Graff, ``UCI ML Repository: Breast Cancer Wisconsin (Diagnostic),'' 2019.
-\bibitem{pedregosa2011} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, 2011.
+\bibitem{ref1} Nicapotato, "Women's E-Commerce Clothing Reviews," Kaggle: nicapotato/womens-ecommerce-clothing-reviews.
+\bibitem{ref2} F. Pedregosa et al., "Scikit-learn: Machine learning in Python," \textit{JMLR}, vol. 12, pp. 2825--2830, 2011.
 \end{thebibliography}
 \end{document}

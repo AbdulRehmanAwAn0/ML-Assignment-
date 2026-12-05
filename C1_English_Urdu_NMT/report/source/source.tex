@@ -9,26 +9,45 @@
 \begin{document}
 \maketitle
 \section{Introduction}
-Accurate differentiation between malignant and benign breast tumors is vital in clinical oncology. We evaluated three supervised classifiers inside a leak-free \texttt{scikit-learn} pipeline with threshold calibration. Random Forest and SVM (RBF) tied on test F1 (0.9630), and threshold tuning raised malignant recall to 0.9524 ($\ge 0.95$).
+English-to-Urdu neural machine translation (NMT) requires reordering Subject--Verb--Object (SVO) English into right-to-left Subject--Object--Verb (SOV) Urdu while handling rich morphology and noisy web-scraped parallel data. We applied a 5-stage cleaning pipeline to OPUS-100 (\texttt{en-ur}), trained a SentencePiece BPE tokenizer (8,000 vocab) and a GRU encoder--decoder with Luong attention on 50k pairs (CPU), compared greedy vs. beam search (\textit{k}=4), and benchmarked against pretrained \texttt{Helsinki-NLP/opus-mt-en-ur} (MarianMT). Our main finding is that \textbf{MarianMT} achieved \textbf{25.80 sacreBLEU} (43.51 chrF), whereas our 3-epoch CPU GRU model reached 0.28 sacreBLEU (8.47 chrF) with beam search outperforming greedy decoding.
 \section{Problem Statement}
-Given $\mathbf{x} \in \mathbb{R}^{30}$ of nuclear morphology measurements, learn $f: \mathbb{R}^{30} \rightarrow \{0, 1\}$ ($1$ = malignant, $0$ = benign), evaluated via malignant Recall, F1-score, and ROC-AUC, targeting Recall $\ge 0.95$.
-\section{Dataset Used}
-Breast Cancer Wisconsin (Diagnostic) from UCI ML Repository (ID 17) via \texttt{load\_breast\_cancer()}, $N=569$ samples, $d=30$ numeric features, zero missing values.
-\section{Dataset Statistics}
-Table~\ref{tab:stats} and Fig.~\ref{fig:eda} summarize the dataset (212 malignant, 357 benign; 21 feature pairs with $|r|>0.90$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_a1.png}\caption{Class distribution and correlation heatmap.}\label{fig:eda}\end{figure}
+Given an English source sequence \textbf{x} = (\textit{x}$_{\text{1}}$, …, \textit{x$_{\text{T}}$}), learn a conditional sequence-to-sequence model \textit{P}(\textbf{y} | \textbf{x}) generating an Urdu translation \textbf{y} = (\textit{y}$_{\text{1}}$, …, \textit{y$_{\text{S}}$}). Performance on the official 2,000-pair test set is measured via \textbf{sacreBLEU} and \textbf{chrF}.
+\section{Dataset Used \& Cleaning}
+We use \textit{OPUS-100} (\texttt{Helsinki-NLP/opus-100}, \texttt{en-ur}) [1] with 753,913 raw training pairs, 2,000 validation pairs, and 2,000 test pairs. Sequential cleaning on train removed: 0 empty pairs, 29,505 duplicates (724,408), 4,718 ratio>3 pairs (719,690), 287,124 pairs >30 tokens (432,566), and 1,351 non-Urdu targets, leaving \textbf{431,215} clean pairs (50,000 sampled via reservoir sampling, \texttt{SEED=42}).
+\section{Dataset Statistics \& Tokenisation}
+Table I summarizes sequence lengths and vocabulary statistics. We chose \textbf{SentencePiece BPE (8,000 vocab)} over word-level tokenization (31,679 EN / 19,675 UR words; 6.46\% EN / 4.78\% UR test OOV) because BPE reduces test OOV to \textbf{0.00\%} and handles Urdu inflectional morphology compactly.
+\begin{table}[h]\centering\caption{Dataset \& Tokenisation Statistics (Task C1)}
+\begin{tabular}{lr}\toprule
+Property & Value \\
+\midrule
+Clean train / val / test & 50,000 (of 431,215) / 1,690 / 2,000 \\
+Mean (median) word len. & EN: 13.82 (13.0) | UR: 15.98 (15.0) \\
+Word vocab / Test OOV & EN: 31,679 (6.46\%) | UR: 19,675 (4.78\%) \\
+BPE vocab / Test OOV & 8,000 joint BPE / 0.00\% \\
+\bottomrule\end{tabular}\end{table}
 \section{Methodology}
-Stratified 80/20 split (455 train / 114 test, \texttt{SEED=42}) with 5-fold \texttt{StratifiedKFold} \texttt{GridSearchCV} inside \texttt{StandardScaler} pipelines.
+\textbf{Hardware \& Runtime:} Intel Core i5-4200U CPU (1.60 GHz, 4 threads); Model 1 trained 3 epochs in \textbf{967.2 s}. \textbf{Model 1:} Bidirectional 1-layer GRU encoder (\texttt{emb=64, hid=96}, 1.996M params) + 1-layer GRU decoder + Luong dot-product attention, Adam (\texttt{lr=4e-3}, batch 256, max len 24). \textbf{Model 2:} Pretrained \texttt{Helsinki-NLP/opus-mt-en-ur} [2] evaluated zero-shot on the same 2,000 test pairs.
 \section{Results and Analysis}
-Logistic Regression: CV F1 $0.9640\pm0.0207$, Test F1 $0.9512$, AUC $0.9960$; SVM (RBF): CV F1 $0.9674\pm0.0114$, Test F1 $0.9630$, AUC $0.9927$; Random Forest: CV F1 $0.9553\pm0.0284$, Test F1 $0.9630$, AUC $0.9950$. Lowering Random Forest threshold from $0.50$ to $0.26$ raised recall from $0.9286$ to $0.9524$ (FN $3\to 2$, FP $0\to 3$, precision cost $0.0698$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_a1.png}\caption{ROC curves and calibrated confusion matrix.}\label{fig:res}\end{figure}
+\subsection{Results}
+\begin{table}[h]\centering\caption{Test-Set Translation Performance (2,000 Pairs). Best in Bold.}
+\begin{tabular}{lrr}\toprule
+Model \& Decoding & sacreBLEU & chrF \\
+\midrule
+Model 1: GRU+Luong (Greedy) & 0.10 & 8.26 \\
+Model 1: GRU+Luong (Beam \textit{k}=4) & 0.28 & 8.47 \\
+\textbf{Model 2: MarianMT (Pretrained)} & \textbf{25.80} & \textbf{43.51} \\
+\bottomrule\end{tabular}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_loss_bleu_c1.png}\caption{(a) Model 1 train/val loss curves (val 6.59 $\rightarrow$ 6.15); (b) Test sacreBLEU by source-length bucket.}\end{figure}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_attention_c1.png}\caption{Luong attention heat-maps for two test sentences showing alignment over source BPE pieces.}\end{figure}
+\subsection{Analysis}
+\textbf{Model Gap \& Contamination:} MarianMT outperforms Model 1 by 25.52 BLEU because it is a 6-layer Transformer trained on millions of OPUS pairs; moreover, since \texttt{opus-mt-en-ur} was trained on OPUS corpora, overlap with OPUS-100 test data likely inflates its score.
+\textbf{Dominant Errors \& Length/Beam Effects:} Because BPE eliminates \texttt{<unk>}, Model 1's dominant error is \textit{lexical repetition} (e.g., repeating high-frequency fragments like \textit{"aur is ke hai"}) and SVO$\rightarrow$SOV word-order errors under limited 3-epoch CPU capacity. Beam search (\textit{k}=4) improves Model 1 BLEU from 0.10 to 0.28 (chrF 8.26 $\rightarrow$ 8.47). On MarianMT, short sentences (1--5 words) score highest (31.37 BLEU vs. 23.12--26.31 on longer sentences).
 \section{Conclusion}
-A leak-free pipeline with Random Forest and threshold calibration ($\tau=0.26$) achieves $\ge 0.95$ malignant recall with minimal precision trade-off.
+Rigorous OPUS-100 filtering and 8k BPE eliminate OOV tokens, and beam search improves over greedy decoding, while pretrained MarianMT (25.80 BLEU) far outperforms a 3-epoch CPU GRU baseline. Future work requires GPU training of a multi-layer Transformer on the full 431k clean pairs.
 \section*{AI Use Disclosure}
-I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE report formatting. Verified by executing all cells top-to-bottom in Python 3.11.
+I used Google Gemini (Dec 2026) for PyTorch seq2seq boilerplate, SentencePiece setup, plotting scripts, and IEEE report formatting. Assisted parts: notebook cells and report layout. I verified all content by executing the notebook top-to-bottom in Python 3.11 and checking every metric against notebook outputs. All experiments, results, and analysis were produced and checked by me, and I take full responsibility.
 \begin{thebibliography}{9}
-\bibitem{street1993} W. N. Street et al., ``Nuclear feature extraction for breast tumor diagnosis,'' \textit{Proc. IS\&T/SPIE}, 1993.
-\bibitem{dua2019} D. Dua and C. Graff, ``UCI ML Repository: Breast Cancer Wisconsin (Diagnostic),'' 2019.
-\bibitem{pedregosa2011} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, 2011.
+\bibitem{ref1} B. Zhang et al., "Improving massively multilingual NMT," \textit{ACL}, 2020. HF: Helsinki-NLP/opus-100.
+\bibitem{ref2} J. Tiedemann and S. Thottingal, "OPUS-MT --- Building open translation services," \textit{EAMT}, 2020.
 \end{thebibliography}
 \end{document}

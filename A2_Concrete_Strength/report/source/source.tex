@@ -9,26 +9,65 @@
 \begin{document}
 \maketitle
 \section{Introduction}
-Accurate differentiation between malignant and benign breast tumors is vital in clinical oncology. We evaluated three supervised classifiers inside a leak-free \texttt{scikit-learn} pipeline with threshold calibration. Random Forest and SVM (RBF) tied on test F1 (0.9630), and threshold tuning raised malignant recall to 0.9524 ($\ge 0.95$).
+Standard laboratory testing of concrete compressive strength requires up to 28 days of curing, delaying structural quality control and mix optimization. Predicting strength from mix proportions and curing age provides instant, non-destructive estimation for civil engineers. We evaluated four regression models---Linear Regression, Polynomial + Ridge, Gradient Boosting, and \texttt{MLPRegressor}---inside a leak-free pipeline with domain feature engineering. Our main finding is that \textbf{Gradient Boosting with engineered features} achieved a test RMSE of \textbf{4.256 MPa} (\textit{R}$^{\text{2}}$ = 0.9297), reducing error by 56.6\% compared with the raw linear baseline.
 \section{Problem Statement}
-Given $\mathbf{x} \in \mathbb{R}^{30}$ of nuclear morphology measurements, learn $f: \mathbb{R}^{30} \rightarrow \{0, 1\}$ ($1$ = malignant, $0$ = benign), evaluated via malignant Recall, F1-score, and ROC-AUC, targeting Recall $\ge 0.95$.
+Given a numeric mix vector \textbf{x} $\in$ $\mathbb{R}$$^{\text{8}}$ (ingredient masses in kg/m$^{\text{3}}$ and curing age in days), learn a regression function \textit{f}: $\mathbb{R}$$^{\text{8}}$ $\rightarrow$ $\mathbb{R}$ predicting compressive strength \textit{y} in MPa (range 2.33--82.60 MPa). Success is evaluated on a held-out test set via \textbf{RMSE}, \textbf{MAE}, and \textbf{\textit{R}$^{\text{2}}$}, where capturing non-linear hydration kinetics is critical.
 \section{Dataset Used}
-Breast Cancer Wisconsin (Diagnostic) from UCI ML Repository (ID 17) via \texttt{load\_breast\_cancer()}, $N=569$ samples, $d=30$ numeric features, zero missing values.
+We use the \textit{Concrete Compressive Strength} dataset from the UCI ML Repository (ID 165, CC BY 4.0) via \texttt{ucimlrepo.fetch\_ucirepo(id=165)} [1], [2], containing 1,030 samples across 8 numeric inputs (\textit{Cement, Blast Furnace Slag, Fly Ash, Water, Superplasticizer, Coarse Aggregate, Fine Aggregate, Age}) with zero missing values (38 exact duplicate rows retained to preserve the standard 1,030-sample benchmark).
 \section{Dataset Statistics}
-Table~\ref{tab:stats} and Fig.~\ref{fig:eda} summarize the dataset (212 malignant, 357 benign; 21 feature pairs with $|r|>0.90$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_a1.png}\caption{Class distribution and correlation heatmap.}\label{fig:eda}\end{figure}
+Table I summarizes dataset statistics. EDA (Fig. 1) highlights strong right skew in \texttt{Age} (skew = 3.27, range 1--365 days), positive correlation with \texttt{Cement} (\textit{r} = 0.4978), and negative correlation with \texttt{Water} (\textit{r} = $-$0.2896).
+\begin{table}[h]\centering\caption{Dataset Summary Statistics (Task A2)}
+\begin{tabular}{lr}\toprule
+Property & Value \\
+\midrule
+Samples / Features (raw $\rightarrow$ eng.) & 1,030 / 8 $\rightarrow$ 10 numeric \\
+Target range / mean$\pm$sd & 2.33--82.60 MPa / 35.82$\pm$16.71 MPa \\
+Missing values & 0.0\% (0 missing entries) \\
+Train / Test split (80/20) & 824 train / 206 test \\
+\bottomrule\end{tabular}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_a2.png}\caption{(a) Right-skewed \texttt{Age} distribution; (b) Pearson correlations; (c) Strength vs. \texttt{Age}; (d) Strength vs. \texttt{Water/Cement} ratio.}\end{figure}
 \section{Methodology}
-Stratified 80/20 split (455 train / 114 test, \texttt{SEED=42}) with 5-fold \texttt{StratifiedKFold} \texttt{GridSearchCV} inside \texttt{StandardScaler} pipelines.
+\subsection{Learning Setting \& Feature Engineering}
+We compare Linear Regression (baseline), Polynomial + Ridge, Gradient Boosting, and \texttt{MLPRegressor} inside \texttt{StandardScaler} pipelines [3]. We test both raw 8 features and a 10-feature engineered set adding \texttt{water\_cement\_ratio = Water / Cement} and \texttt{log\_age = log(Age)}.
+\subsection{Data Split Approach}
+An 80/20 split (824 train / 206 test, \texttt{SEED = 42}) was shared across raw and engineered experiments. Hyperparameters were tuned via 5-fold \texttt{KFold} CV minimizing RMSE; scalers and polynomial terms were fitted inside CV folds only.
+\subsection{Parameter Settings}
+\begin{table}[h]\centering\caption{Hyperparameter Search Space and Selected Values (Engineered)}
+\begin{tabular}{lrr}\toprule
+Model & Search Space & Selected \\
+\midrule
+Poly + Ridge & deg $\in$ \{2, 3\}, $\alpha$ $\in$ \{0.1, 1, 10, 50\} & deg = 3, $\alpha$ = 10.0 \\
+Gradient Boost & \textit{n} $\in$ \{100,200,300\}, \textit{d} $\in$ \{3,4,5\}, lr $\in$ \{0.05,0.1\} & \textit{n}=300, \textit{d}=4, lr=0.1 \\
+MLPRegressor & hidden $\in$ \{(64,32),(128,64)\}, $\alpha$ $\in$ \{1e-3,1e-2,0.1\} & (128,64), $\alpha$=0.01 \\
+\bottomrule\end{tabular}\end{table}
 \section{Results and Analysis}
-Logistic Regression: CV F1 $0.9640\pm0.0207$, Test F1 $0.9512$, AUC $0.9960$; SVM (RBF): CV F1 $0.9674\pm0.0114$, Test F1 $0.9630$, AUC $0.9927$; Random Forest: CV F1 $0.9553\pm0.0284$, Test F1 $0.9630$, AUC $0.9950$. Lowering Random Forest threshold from $0.50$ to $0.26$ raised recall from $0.9286$ to $0.9524$ (FN $3\to 2$, FP $0\to 3$, precision cost $0.0698$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_a1.png}\caption{ROC curves and calibrated confusion matrix.}\label{fig:res}\end{figure}
+\subsection{Results}
+Table III compares raw vs. engineered test performance. Fig. 2 shows predicted-vs-actual and residual plots for Gradient Boosting.
+\begin{table}[h]\centering\caption{Test-Set Results (\textit{N} = 206): Raw (8) vs. Engineered (10). Best in Bold.}
+\begin{tabular}{lrrrrr}\toprule
+Features & Model & CV RMSE & MAE & RMSE & \textit{R}$^{\text{2}}$ \\
+\midrule
+Raw & Linear Reg. & 10.627$\pm$0.477 & 7.746 & 9.796 & 0.6276 \\
+Raw & Poly + Ridge & 6.222$\pm$0.514 & 4.930 & 7.093 & 0.8047 \\
+Raw & Grad. Boost & 4.828$\pm$0.530 & 2.911 & 4.435 & 0.9237 \\
+Raw & MLPRegressor & 5.699$\pm$0.668 & 4.173 & 5.744 & 0.8719 \\
+Eng. & Linear Reg. & 7.060$\pm$0.527 & 5.295 & 6.562 & 0.8329 \\
+Eng. & Poly + Ridge & 4.862$\pm$0.518 & 4.075 & 5.776 & 0.8705 \\
+Eng. & \textbf{Grad. Boost} & \textbf{4.774$\pm$0.376} & \textbf{2.823} & \textbf{4.256} & \textbf{0.9297} \\
+Eng. & MLPRegressor & 5.157$\pm$0.432 & 3.719 & 5.314 & 0.8904 \\
+\bottomrule\end{tabular}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_a2.png}\caption{(a) Predicted vs. actual strength and (b) residual plot for Gradient Boosting (Engineered, RMSE = 4.256 MPa).}\end{figure}
+\subsection{Analysis}
+\textbf{Linear Baseline Failure:} Linear regression violates the \textit{linearity/additivity} assumption: concrete strength rises logarithmically with \texttt{Age} and depends multiplicatively on \texttt{Water/Cement} and pozzolanic admixtures.
+\textbf{Feature Engineering Impact:} Adding \texttt{water\_cement\_ratio} and \texttt{log\_age} slashed Linear Regression RMSE from 9.796 to 6.562 MPa (\textit{R}$^{\text{2}}$ +0.2053) and improved Poly+Ridge and MLPRegressor substantially, whereas Gradient Boosting saw a modest gain (4.435 $\rightarrow$ 4.256) because trees already learn monotonic splits on \texttt{Age}.
+\textbf{Errors \& Importance:} Largest residuals (up to 19.91 MPa) occur on unusual low-water mixes (\textit{w/c} $\approx$ 0.41) and early-age specimens (7 days, 13.25 MPa error). Gradient Boosting importances rank \texttt{water\_cement\_ratio} (0.3346), \texttt{Age} (0.2184), \texttt{log\_age} (0.1627), and \texttt{Blast Furnace Slag} (0.0929) highest, confirming Abrams' water-cement ratio law.
 \section{Conclusion}
-A leak-free pipeline with Random Forest and threshold calibration ($\tau=0.26$) achieves $\ge 0.95$ malignant recall with minimal precision trade-off.
+Gradient Boosting with engineered \texttt{water/cement} and \texttt{log(age)} features achieves 4.256 MPa test RMSE (\textit{R}$^{\text{2}}$ = 0.9297), while domain features dramatically rescue linear and neural models. Future work could apply quantile regression for safety-critical uncertainty intervals.
 \section*{AI Use Disclosure}
-I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE report formatting. Verified by executing all cells top-to-bottom in Python 3.11.
+I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE report formatting. Assisted parts: notebook cells and report layout. I verified all content by executing the notebook top-to-bottom in Python 3.11 and checking every metric against notebook outputs. All experiments, results, and analysis were produced and checked by me, and I take full responsibility.
 \begin{thebibliography}{9}
-\bibitem{street1993} W. N. Street et al., ``Nuclear feature extraction for breast tumor diagnosis,'' \textit{Proc. IS\&T/SPIE}, 1993.
-\bibitem{dua2019} D. Dua and C. Graff, ``UCI ML Repository: Breast Cancer Wisconsin (Diagnostic),'' 2019.
-\bibitem{pedregosa2011} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, 2011.
+\bibitem{ref1} I-Cheng Yeh, "Modeling of strength of high-performance concrete using artificial neural networks," \textit{Cement and Concrete Research}, vol. 28, no. 12, pp. 1797--1808, 1998.
+\bibitem{ref2} UCI ML Repository: Concrete Compressive Strength (ID 165). https://archive.ics.uci.edu/dataset/165
+\bibitem{ref3} F. Pedregosa et al., "Scikit-learn: Machine learning in Python," \textit{JMLR}, vol. 12, pp. 2825--2830, 2011.
 \end{thebibliography}
 \end{document}

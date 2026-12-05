@@ -9,26 +9,49 @@
 \begin{document}
 \maketitle
 \section{Introduction}
-Accurate differentiation between malignant and benign breast tumors is vital in clinical oncology. We evaluated three supervised classifiers inside a leak-free \texttt{scikit-learn} pipeline with threshold calibration. Random Forest and SVM (RBF) tied on test F1 (0.9630), and threshold tuning raised malignant recall to 0.9524 ($\ge 0.95$).
+WineEnthusiast critic scores (80--100 points) reflect both objective metadata (price, origin, winery, taster) and subjective sensory language in tasting notes. Because the raw 130k-review file contains \textasciitilde{}10,000 exact duplicates, splitting before de-duplication leaks test examples into training. We de-duplicated before an 80/10/10 split, compared a mean baseline against Ridge, \texttt{SGDRegressor}, and \texttt{HistGradientBoosting}, and ran a metadata/text/combined ablation. Our main finding is that \textbf{Combined Ridge ($\alpha$=3.0)} achieved the best test \textbf{RMSE (1.4393)} and \textbf{\textit{R}$^{\text{2}}$ (0.7834)}, substantially outperforming metadata-only (\textit{R}$^{\text{2}}$ = 0.5910) and text-only (\textit{R}$^{\text{2}}$ = 0.7170).
 \section{Problem Statement}
-Given $\mathbf{x} \in \mathbb{R}^{30}$ of nuclear morphology measurements, learn $f: \mathbb{R}^{30} \rightarrow \{0, 1\}$ ($1$ = malignant, $0$ = benign), evaluated via malignant Recall, F1-score, and ROC-AUC, targeting Recall $\ge 0.95$.
-\section{Dataset Used}
-Breast Cancer Wisconsin (Diagnostic) from UCI ML Repository (ID 17) via \texttt{load\_breast\_cancer()}, $N=569$ samples, $d=30$ numeric features, zero missing values.
+Given a wine review \textbf{x} = (\textbf{x}$_{\text{meta}}$, \textbf{x}$_{\text{text}}$) with price, categorical origin/winery/taster fields, and a \textasciitilde{}40-word tasting note, learn \textit{f}: \textbf{x} $\rightarrow$ $\mathbb{R}$ predicting critic \texttt{points} $\in$ [80, 100]. Performance is evaluated via test \textbf{MAE}, \textbf{RMSE}, \textbf{\textit{R}$^{\text{2}}$}, and MAE across score bands.
+\section{Dataset Used \& De-Duplication}
+We use \textit{Wine Reviews} (\texttt{winemag-data-130k-v2.csv}) [1] containing 129,971 raw reviews across 13 columns. Dropping exact duplicates on \texttt{(description, title, points)} and nulls \textbf{before splitting} removed 9,983 rows, leaving \textbf{119,988} unique reviews (8,395 missing prices, 7.00\%).
 \section{Dataset Statistics}
-Table~\ref{tab:stats} and Fig.~\ref{fig:eda} summarize the dataset (212 malignant, 357 benign; 21 feature pairs with $|r|>0.90$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_a1.png}\caption{Class distribution and correlation heatmap.}\label{fig:eda}\end{figure}
+Table I and Fig. 1 summarize dataset statistics. Critic \texttt{points} span 80--100 (mean 88.44$\pm$3.09) and correlate strongly with \texttt{log(price)} (\textit{r} = 0.6177) and description word count (\textit{r} = 0.5218). Top countries are US (50,457), France (20,353), and Italy (17,940).
+\begin{table}[h]\centering\caption{Dataset Summary Statistics (Task B2)}
+\begin{tabular}{lr}\toprule
+Property & Value \\
+\midrule
+Samples (raw $\rightarrow$ clean) & 129,971 $\rightarrow$ 119,988 (9,983 duplicates removed) \\
+Features (num. / cat. / text) & 2 (log\_price, desc\_words) / 5 / 1 (description) \\
+Target / Missing price & 80--100 pts (88.44$\pm$3.09) / 7.00\% \\
+Train / Val / Test (80/10/10) & 95,990 / 11,999 / 11,999 \\
+\bottomrule\end{tabular}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_b2.png}\caption{(a) Points distribution; (b) log(Price); (c) Points vs. log(Price) (\textit{r}=0.618); (d) Mean note length vs. Points.}\end{figure}
 \section{Methodology}
-Stratified 80/20 split (455 train / 114 test, \texttt{SEED=42}) with 5-fold \texttt{StratifiedKFold} \texttt{GridSearchCV} inside \texttt{StandardScaler} pipelines.
+\subsection{Feature Pipeline \& Models}
+Inside a \texttt{ColumnTransformer} [2] fitted on training data only: \texttt{log(price)} used median imputation with a missingness indicator and \texttt{StandardScaler}; categoricals (\texttt{country, province, variety, winery, taster\_name}) used \texttt{OneHotEncoder(max\_categories=35)}; and descriptions used 20k-feature TF-IDF bi-grams (\texttt{min\_df=5}). We evaluated a Mean Baseline, \textbf{Ridge} ($\alpha$ $\in$ \{1, 3, 10, 30\} tuned on val), \textbf{SGDRegressor}, and \textbf{HistGradientBoosting} (with 80-dim TruncatedSVD on TF-IDF) across metadata-only, text-only, and combined sets.
 \section{Results and Analysis}
-Logistic Regression: CV F1 $0.9640\pm0.0207$, Test F1 $0.9512$, AUC $0.9960$; SVM (RBF): CV F1 $0.9674\pm0.0114$, Test F1 $0.9630$, AUC $0.9927$; Random Forest: CV F1 $0.9553\pm0.0284$, Test F1 $0.9630$, AUC $0.9950$. Lowering Random Forest threshold from $0.50$ to $0.26$ raised recall from $0.9286$ to $0.9524$ (FN $3\to 2$, FP $0\to 3$, precision cost $0.0698$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_a1.png}\caption{ROC curves and calibrated confusion matrix.}\label{fig:res}\end{figure}
+\subsection{Results \& Ablation}
+\begin{table}[h]\centering\caption{Test-Set Results Across Models \& Ablations (\textit{N} = 11,999). Best in Bold.}
+\begin{tabular}{lrrrr}\toprule
+Ablation & Model & MAE & RMSE & \textit{R}$^{\text{2}}$ \\
+\midrule
+Baseline & Mean Baseline & 2.5290 & 3.0923 & 0.0000 \\
+Metadata & Ridge ($\alpha$=1.0) / HGB & 1.6426 / 1.5510 & 2.0815 / 1.9777 & 0.5469 / 0.5910 \\
+Text & Ridge ($\alpha$=1.0) / HGB & 1.2986 / 1.6608 & 1.6451 / 2.1071 & 0.7170 / 0.5357 \\
+\textbf{Combined} & \textbf{Ridge ($\alpha$=3.0)} & \textbf{1.1272} & \textbf{1.4393} & \textbf{0.7834} \\
+Combined & SGDRegressor / HGB & 2.0611 / 1.3020 & 2.8029 / 1.6659 & 0.1784 / 0.7098 \\
+\bottomrule\end{tabular}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_b2.png}\caption{(a) Ridge Combined residual plot; (b) Test MAE by points band (worst at extremes 80--84 and 95--100).}\end{figure}
+\subsection{Analysis}
+\textbf{Value of Tasting Notes:} Adding TF-IDF tasting notes to metadata improves Ridge \textit{R}$^{\text{2}}$ from 0.5469 to 0.7834 ($-$0.6422 RMSE), proving critic vocabulary adds rich quality signal beyond price and origin.
+\textbf{Ridge Word Coefficients:} Top positive words are \textit{gorgeous} (+6.449), \textit{beautiful} (+6.328), \textit{delicious} (+6.024), \textit{complex} (+5.747), and \textit{superb} (+5.508); top negative words are \textit{lacks} ($-$5.884), \textit{sour} ($-$5.176), \textit{thin} ($-$4.727), \textit{odd} ($-$4.642), and \textit{vegetal} ($-$4.641).
+\textbf{Extremes \& De-duplication:} MAE is lowest at 85--89 (0.9870) and 90--94 (1.1885), but jumps to 1.4785 (80--84) and \textbf{1.9110} (95--100) due to \textit{regression to the mean}: L2 squared-error minimization shrinks noisy tail predictions toward the 88.44 mean. Without de-duplication, \textasciitilde{}10k identical reviews would leak into test, artificially inflating \textit{R}$^{\text{2}}$.
 \section{Conclusion}
-A leak-free pipeline with Random Forest and threshold calibration ($\tau=0.26$) achieves $\ge 0.95$ malignant recall with minimal precision trade-off.
+De-duplicating reviews before splitting prevents leakage, and combining \texttt{log(price)}/origin metadata with TF-IDF tasting notes in Ridge ($\alpha$=3.0) achieves 1.4393 RMSE (\textit{R}$^{\text{2}}$=0.7834). Future work could fine-tune a transformer to better capture rare 95+ praise.
 \section*{AI Use Disclosure}
-I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE report formatting. Verified by executing all cells top-to-bottom in Python 3.11.
+I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE report formatting. Assisted parts: notebook cells and report layout. I verified all content by executing the notebook top-to-bottom in Python 3.11 and checking every metric against notebook outputs. All experiments, results, and analysis were produced and checked by me, and I take full responsibility.
 \begin{thebibliography}{9}
-\bibitem{street1993} W. N. Street et al., ``Nuclear feature extraction for breast tumor diagnosis,'' \textit{Proc. IS\&T/SPIE}, 1993.
-\bibitem{dua2019} D. Dua and C. Graff, ``UCI ML Repository: Breast Cancer Wisconsin (Diagnostic),'' 2019.
-\bibitem{pedregosa2011} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, 2011.
+\bibitem{ref1} Zackthoutt / WineEnthusiast, "Wine Reviews Dataset," Kaggle: zynicide/wine-reviews.
+\bibitem{ref2} F. Pedregosa et al., "Scikit-learn: Machine learning in Python," \textit{JMLR}, vol. 12, pp. 2825--2830, 2011.
 \end{thebibliography}
 \end{document}

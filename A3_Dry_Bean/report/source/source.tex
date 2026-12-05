@@ -9,26 +9,59 @@
 \begin{document}
 \maketitle
 \section{Introduction}
-Accurate differentiation between malignant and benign breast tumors is vital in clinical oncology. We evaluated three supervised classifiers inside a leak-free \texttt{scikit-learn} pipeline with threshold calibration. Random Forest and SVM (RBF) tied on test F1 (0.9630), and threshold tuning raised malignant recall to 0.9524 ($\ge 0.95$).
+Automated seed sorting in agriculture relies on classifying dry bean varieties from computer-vision shape descriptors. Because the seven registered varieties are imbalanced and share overlapping morphology (notably \textit{Sira} vs. \textit{Dermason}), accuracy alone can mask minority-class errors. We evaluated four multi-class classifiers on 13,611 bean grains using a stratified 70/15/15 split, compared unweighted vs. balanced class weights, and analyzed PCA dimensionality reduction. Our main finding is that \textbf{SVM (RBF)} without class weighting achieved the highest test \textbf{Macro-F1 (0.9366)} and Accuracy (0.9265), while just \textit{k} = 8 PCA components retained 100\% of peak Macro-F1.
 \section{Problem Statement}
-Given $\mathbf{x} \in \mathbb{R}^{30}$ of nuclear morphology measurements, learn $f: \mathbb{R}^{30} \rightarrow \{0, 1\}$ ($1$ = malignant, $0$ = benign), evaluated via malignant Recall, F1-score, and ROC-AUC, targeting Recall $\ge 0.95$.
+Given a 16-dimensional shape feature vector \textbf{x} $\in$ $\mathbb{R}$$^{\text{16}}$, learn a 7-class classifier \textit{f}: $\mathbb{R}$$^{\text{16}}$ $\rightarrow$ \{0, …, 6\} predicting bean variety (\textit{Barbunya, Bombay, Cali, Dermason, Horoz, Seker, Sira}). Due to class imbalance (522 to 3,546 samples), the primary metric is \textbf{Macro-F1}, complemented by Weighted-F1, Accuracy, and per-class precision/recall.
 \section{Dataset Used}
-Breast Cancer Wisconsin (Diagnostic) from UCI ML Repository (ID 17) via \texttt{load\_breast\_cancer()}, $N=569$ samples, $d=30$ numeric features, zero missing values.
+We use the \textit{Dry Bean Dataset} from the UCI ML Repository (ID 602, CC BY 4.0) via \texttt{ucimlrepo.fetch\_ucirepo(id=602)} [1], [2], containing 13,611 grains across 16 numeric features (12 dimensional traits such as \texttt{Area}, \texttt{Perimeter}, \texttt{ConvexArea}, \texttt{EquivDiameter}, plus 4 shape factors) with zero missing values.
 \section{Dataset Statistics}
-Table~\ref{tab:stats} and Fig.~\ref{fig:eda} summarize the dataset (212 malignant, 357 benign; 21 feature pairs with $|r|>0.90$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_a1.png}\caption{Class distribution and correlation heatmap.}\label{fig:eda}\end{figure}
+Table I summarizes class counts and splits. EDA (Fig. 1) shows strong redundancy (21 pairs with |\textit{r}| > 0.90) and ANOVA F-scores ranking \texttt{Area} (29,017.5), \texttt{ConvexArea} (28,961.8), \texttt{EquivDiameter} (25,444.5), \texttt{Perimeter} (24,283.7), and \texttt{MinorAxisLength} (22,442.4) as top discriminators.
+\begin{table}[h]\centering\caption{Dataset Summary Statistics (Task A3)}
+\begin{tabular}{lr}\toprule
+Property & Value \\
+\midrule
+Samples / Features & 13,611 / 16 numeric (0 missing) \\
+Classes (7 imbalanced) & Dermason 3,546; Sira 2,636; Seker 2,027; Horoz 1,928; Cali 1,630; Barbunya 1,322; Bombay 522 \\
+Train / Val / Test (70/15/15) & 9,527 / 2,042 / 2,042 (stratified) \\
+\bottomrule\end{tabular}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_a3.png}\caption{(a) Class counts; (b) 16$\times$16 correlation matrix; (c) 2-D PCA scatter; (d) Per-class distribution of \texttt{Area}.}\end{figure}
 \section{Methodology}
-Stratified 80/20 split (455 train / 114 test, \texttt{SEED=42}) with 5-fold \texttt{StratifiedKFold} \texttt{GridSearchCV} inside \texttt{StandardScaler} pipelines.
+\subsection{Learning Setting \& Split}
+We compare Multinomial Logistic Regression, SVM (RBF), Random Forest, and \texttt{MLPClassifier} inside \texttt{StandardScaler} pipelines [3] on a stratified 70/15/15 split (\texttt{SEED = 42}). Scalers were fitted strictly on training data, hyperparameters were tuned on validation Macro-F1, and the test set was evaluated once.
+\subsection{Parameter Settings \& Class Weighting}
+We compared \texttt{class\_weight=None} against \texttt{class\_weight='balanced'} for Logistic Regression, SVM (RBF), and Random Forest.
+\begin{table}[h]\centering\caption{Hyperparameter Search Space and Selected Values}
+\begin{tabular}{lrr}\toprule
+Model & Search Space & Selected \\
+\midrule
+LogReg & \textit{C} $\in$ \{0.1, 1, 10, 50\} & \textit{C} = 50.0 \\
+SVM (RBF) & \textit{C} $\in$ \{1, 10, 50\}, γ $\in$ \{scale, 0.01\} & \textit{C} = 50.0, γ = scale \\
+Random Forest & \textit{n} $\in$ \{100, 200\}, depth $\in$ \{None, 15, 25\} & \textit{n} = 100, depth = 25 \\
+MLPClassifier & hidden $\in$ \{(128,64),(256,128)\}, $\alpha$ $\in$ \{1e-3,1e-2\} & (256,128), $\alpha$ = 0.01 \\
+\bottomrule\end{tabular}\end{table}
 \section{Results and Analysis}
-Logistic Regression: CV F1 $0.9640\pm0.0207$, Test F1 $0.9512$, AUC $0.9960$; SVM (RBF): CV F1 $0.9674\pm0.0114$, Test F1 $0.9630$, AUC $0.9927$; Random Forest: CV F1 $0.9553\pm0.0284$, Test F1 $0.9630$, AUC $0.9950$. Lowering Random Forest threshold from $0.50$ to $0.26$ raised recall from $0.9286$ to $0.9524$ (FN $3\to 2$, FP $0\to 3$, precision cost $0.0698$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_a1.png}\caption{ROC curves and calibrated confusion matrix.}\label{fig:res}\end{figure}
+\subsection{Results}
+\begin{table}[h]\centering\caption{Test-Set Performance (\textit{N} = 2,042). Best in Bold.}
+\begin{tabular}{lrrr}\toprule
+Model (Weighting) & Acc. & Macro-F1 & Weighted-F1 \\
+\midrule
+LogReg (None / Balanced) & 0.9192 / 0.9128 & 0.9311 / 0.9276 & 0.9195 / 0.9132 \\
+\textbf{SVM-RBF (None)} / (Bal.) & \textbf{0.9265} / 0.9236 & \textbf{0.9366} / 0.9346 & \textbf{0.9265} / 0.9238 \\
+Random Forest (None / Bal.) & 0.9202 / 0.9153 & 0.9318 / 0.9280 & 0.9201 / 0.9154 \\
+MLPClassifier & 0.9226 & 0.9336 & 0.9225 \\
+\bottomrule\end{tabular}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_a3.png}\caption{(a) 7$\times$7 confusion matrix for SVM-RBF (None); (b) Test Macro-F1 vs. PCA components \textit{k} $\in$ \{2, 4, 8, 16\}.}\end{figure}
+\subsection{Analysis}
+\textbf{Confused Varieties:} Per-class F1 spans 1.0000 on \textit{Bombay} (distinctly large grains) down to 0.8763 on \textit{Sira} and 0.9133 on \textit{Barbunya}. The confusion matrix (Fig. 2a) shows primary overlap between \textbf{Sira vs. Dermason} and \textbf{Barbunya vs. Cali} due to overlapping \texttt{Area} and \texttt{Perimeter} distributions.
+\textbf{Class Weighting:} Applying \texttt{class\_weight='balanced'} slightly reduced both Accuracy (0.9265 $\rightarrow$ 0.9236 on SVM) and Macro-F1 (0.9366 $\rightarrow$ 0.9346), because the smallest minority class (\textit{Bombay}) is already 100\% separable, so re-weighting only adds boundary noise between \textit{Sira} and \textit{Dermason}.
+\textbf{PCA Dimensionality:} Retraining SVM-RBF on the first \textit{k} PCA components yielded Macro-F1 of 0.8763 (\textit{k}=2, 93.56\%), 0.9018 (\textit{k}=4, 96.28\%), \textbf{0.9366} (\textit{k}=8, \textbf{100.00\%}), and 0.9366 (\textit{k}=16). Thus, \textbf{8 components} suffice to retain $\geq$98\% (in fact 100\%) of peak Macro-F1.
 \section{Conclusion}
-A leak-free pipeline with Random Forest and threshold calibration ($\tau=0.26$) achieves $\ge 0.95$ malignant recall with minimal precision trade-off.
+SVM (RBF) achieves 0.9366 Macro-F1 on 7-class dry bean classification, while PCA confirms that 8 orthogonal components capture full discriminative power. Future work could engineer ratio features specifically targeting \textit{Sira} vs. \textit{Dermason} boundaries.
 \section*{AI Use Disclosure}
-I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE report formatting. Verified by executing all cells top-to-bottom in Python 3.11.
+I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE report formatting. Assisted parts: notebook cells and report layout. I verified all content by executing the notebook top-to-bottom in Python 3.11 and checking every metric against notebook outputs. All experiments, results, and analysis were produced and checked by me, and I take full responsibility.
 \begin{thebibliography}{9}
-\bibitem{street1993} W. N. Street et al., ``Nuclear feature extraction for breast tumor diagnosis,'' \textit{Proc. IS\&T/SPIE}, 1993.
-\bibitem{dua2019} D. Dua and C. Graff, ``UCI ML Repository: Breast Cancer Wisconsin (Diagnostic),'' 2019.
-\bibitem{pedregosa2011} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, 2011.
+\bibitem{ref1} M. Koklu and I. A. Ozkan, "Multiclass classification of dry beans using computer vision and machine learning techniques," \textit{Comput. Electron. Agric.}, vol. 174, 105507, 2020.
+\bibitem{ref2} UCI ML Repository: Dry Bean Dataset (ID 602). https://archive.ics.uci.edu/dataset/602
+\bibitem{ref3} F. Pedregosa et al., "Scikit-learn: Machine learning in Python," \textit{JMLR}, vol. 12, pp. 2825--2830, 2011.
 \end{thebibliography}
 \end{document}

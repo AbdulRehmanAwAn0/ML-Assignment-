@@ -9,26 +9,50 @@
 \begin{document}
 \maketitle
 \section{Introduction}
-Accurate differentiation between malignant and benign breast tumors is vital in clinical oncology. We evaluated three supervised classifiers inside a leak-free \texttt{scikit-learn} pipeline with threshold calibration. Random Forest and SVM (RBF) tied on test F1 (0.9630), and threshold tuning raised malignant recall to 0.9524 ($\ge 0.95$).
+Online job boards face persistent abuse from fraudulent postings designed for phishing and advance-fee scams. Because scams represent under 5\% of listings, accuracy is severely misleading: a trivial classifier always predicting "real" achieves 95.16\% accuracy while catching zero fraud. We combined structured metadata (missingness indicators, binary flags, length features, top categories) with TF-IDF bi-grams inside a leak-free \texttt{ColumnTransformer} pipeline, tuned thresholds on validation F1, and ran a structured-vs-text ablation. Our main finding is that \textbf{Calibrated Linear SVM} on combined features achieved \textbf{0.8548 fraud F1} and \textbf{0.9406 PR-AUC}, outperforming text-only (0.8390 F1) and structured-only (0.4570 F1).
 \section{Problem Statement}
-Given $\mathbf{x} \in \mathbb{R}^{30}$ of nuclear morphology measurements, learn $f: \mathbb{R}^{30} \rightarrow \{0, 1\}$ ($1$ = malignant, $0$ = benign), evaluated via malignant Recall, F1-score, and ROC-AUC, targeting Recall $\ge 0.95$.
+Given a job advertisement \textbf{x} = (\textbf{x}$_{\text{struct}}$, \textbf{x}$_{\text{text}}$), learn a binary classifier \textit{f}: \textbf{x} $\rightarrow$ \{0, 1\} where \textit{y} = 1 denotes \textit{fraudulent} and \textit{y} = 0 denotes \textit{real}. Under severe class imbalance (4.84\% fraud), success is measured by fraud-class \textbf{Precision, Recall, F1}, and \textbf{PR-AUC}.
 \section{Dataset Used}
-Breast Cancer Wisconsin (Diagnostic) from UCI ML Repository (ID 17) via \texttt{load\_breast\_cancer()}, $N=569$ samples, $d=30$ numeric features, zero missing values.
+We use the \textit{Real or Fake Job Posting Prediction (EMSCAD)} dataset [1] containing 17,880 postings across 17 input fields (5 free-text, 8 categorical, 3 binary flags, plus salary/department) and \texttt{fraudulent} target (866 scams, 4.84\%). Text fields were concatenated and cleaned (stripping URLs, HTML tags, and non-alphanumeric characters).
 \section{Dataset Statistics}
-Table~\ref{tab:stats} and Fig.~\ref{fig:eda} summarize the dataset (212 malignant, 357 benign; 21 feature pairs with $|r|>0.90$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_a1.png}\caption{Class distribution and correlation heatmap.}\label{fig:eda}\end{figure}
+Table I and Fig. 1 summarize missingness and class distribution. Notably, \texttt{salary\_range} (83.96\%), \texttt{department} (64.58\%), and \texttt{company\_profile} (18.50\%) have high missingness; postings without a company logo have a \textbf{15.93\%} fraud rate vs. \textbf{1.99\%} with a logo, and part-time jobs have 9.28\% fraud vs. 4.22\% full-time.
+\begin{table}[h]\centering\caption{Dataset Summary Statistics (Task B1)}
+\begin{tabular}{lr}\toprule
+Property & Value \\
+\midrule
+Samples / Features & 17,880 / 11 num., 6 cat., 1 combined text \\
+Class distribution & 17,014 Real (95.16\%), 866 Fraud (4.84\%) \\
+Mean text length (chars) & Real: 2,700.6 (379.5 w) | Fraud: 2,078.6 (282.3 w) \\
+Train / Val / Test (70/15/15) & 12,516 (606) / 2,682 (130) / 2,682 (130) \\
+\bottomrule\end{tabular}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_b1.png}\caption{(a) Class balance (4.84\% fraud); (b) Missingness \%; (c) Text length density; (d) Fraud rate by company logo presence.}\end{figure}
 \section{Methodology}
-Stratified 80/20 split (455 train / 114 test, \texttt{SEED=42}) with 5-fold \texttt{StratifiedKFold} \texttt{GridSearchCV} inside \texttt{StandardScaler} pipelines.
+\subsection{Feature Pipeline \& Split}
+Inside a \texttt{ColumnTransformer} [2] fitted on the stratified 70\% training split (\texttt{SEED = 42}): numeric flags, 5 missingness indicators, and lengths were median-imputed and standardized; top-15 categories per categorical column were one-hot encoded; and cleaned text was vectorized with \texttt{TfidfVectorizer} (1--2 grams, 20k features, \texttt{sublinear\_tf=True}).
+\subsection{Models \& Imbalance Handling}
+We trained class-weighted (\texttt{class\_weight='balanced'}) \textbf{Logistic Regression} (\textit{C}=2.0), \textbf{Calibrated LinearSVC} (\textit{C}=0.5, 3-fold calibration), and \textbf{Random Forest} (\textit{n}=200, depth=30). Decision thresholds were tuned on the validation set maximizing fraud F1.
 \section{Results and Analysis}
-Logistic Regression: CV F1 $0.9640\pm0.0207$, Test F1 $0.9512$, AUC $0.9960$; SVM (RBF): CV F1 $0.9674\pm0.0114$, Test F1 $0.9630$, AUC $0.9927$; Random Forest: CV F1 $0.9553\pm0.0284$, Test F1 $0.9630$, AUC $0.9950$. Lowering Random Forest threshold from $0.50$ to $0.26$ raised recall from $0.9286$ to $0.9524$ (FN $3\to 2$, FP $0\to 3$, precision cost $0.0698$).
-\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_a1.png}\caption{ROC curves and calibrated confusion matrix.}\label{fig:res}\end{figure}
+\subsection{Results \& Mandatory Ablation}
+\begin{table}[h]\centering\caption{Test-Set Performance (\textit{N} = 2,682) \& Ablation. Best in Bold.}
+\begin{tabular}{lrrrrrr}\toprule
+Model (Feature Set) & Th. & Prec. & Rec. & F1 & PR-AUC & ROC \\
+\midrule
+LogReg (Combined) & 0.802 & 0.8947 & 0.7846 & 0.8361 & 0.9251 & \textbf{0.9918} \\
+\textbf{Linear SVM (Comb.)} & 0.417 & 0.8983 & \textbf{0.8154} & \textbf{0.8548} & \textbf{0.9406} & 0.9917 \\
+Random Forest (Comb.) & 0.629 & 0.8989 & 0.6154 & 0.7306 & 0.8354 & 0.9828 \\
+SVM (Structured-only) & 0.169 & 0.3720 & 0.5923 & 0.4570 & 0.4181 & 0.9227 \\
+SVM (Text-only) & 0.487 & \textbf{0.9340} & 0.7615 & 0.8390 & 0.9150 & 0.9870 \\
+\bottomrule\end{tabular}\end{table}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_b1.png}\caption{(a) Precision--Recall curves on test set; (b) Calibrated Linear SVM confusion matrix ($\tau$ = 0.417, 12 FPs, 24 FNs).}\end{figure}
+\subsection{Analysis}
+\textbf{Accuracy Trap \& Ablation:} Always predicting "real" yields 95.16\% accuracy with 0.00 fraud F1. Combining structured metadata with TF-IDF text beats text-only by +0.0158 F1 (0.8548 vs. 0.8390) and +0.0256 PR-AUC (0.9406 vs. 0.9150), and beats structured-only by +0.3978 F1.
+\textbf{Indicative Features \& False Positives:} Top positive Logistic Regression n-grams include \textit{accion} (3.257), \textit{link} (3.116), \textit{aptitude staffing} (2.996), \textit{earn} (2.776), \textit{money} (2.673), and \textit{data entry} (2.347), while \textit{Health Care Provider} ($-$3.132) indicates real jobs. Inspection of the 12 false positives (e.g., Indices 8193, 891, 17382) reveals legitimate clerical/office roles that omitted \texttt{company\_profile} or logo.
 \section{Conclusion}
-A leak-free pipeline with Random Forest and threshold calibration ($\tau=0.26$) achieves $\ge 0.95$ malignant recall with minimal precision trade-off.
+Combining missingness/flag metadata with TF-IDF n-grams in a leak-free pipeline and tuning thresholds on validation F1 achieves 0.8548 fraud F1 and 0.9406 PR-AUC. Future work could incorporate sentence embeddings to capture semantic paraphrasing.
 \section*{AI Use Disclosure}
-I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE report formatting. Verified by executing all cells top-to-bottom in Python 3.11.
+I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE report formatting. Assisted parts: notebook cells and report layout. I verified all content by executing the notebook top-to-bottom in Python 3.11 and checking every metric against notebook outputs. All experiments, results, and analysis were produced and checked by me, and I take full responsibility.
 \begin{thebibliography}{9}
-\bibitem{street1993} W. N. Street et al., ``Nuclear feature extraction for breast tumor diagnosis,'' \textit{Proc. IS\&T/SPIE}, 1993.
-\bibitem{dua2019} D. Dua and C. Graff, ``UCI ML Repository: Breast Cancer Wisconsin (Diagnostic),'' 2019.
-\bibitem{pedregosa2011} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, 2011.
+\bibitem{ref1} S. Vidros et al., "Automatic detection of online recruitment frauds," \textit{Future Internet}, vol. 9, no. 1, p. 6, 2017. Kaggle: shivamb/real-or-fake-fake-jobposting-prediction.
+\bibitem{ref2} F. Pedregosa et al., "Scikit-learn: Machine learning in Python," \textit{JMLR}, vol. 12, pp. 2825--2830, 2011.
 \end{thebibliography}
 \end{document}

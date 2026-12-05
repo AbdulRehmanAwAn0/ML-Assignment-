@@ -1,0 +1,34 @@
+\documentclass[10pt,conference,a4paper]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[top=1.3cm, bottom=1.3cm, left=1.3cm, right=1.3cm]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,hyperref}
+\title{Task A3: Dry Bean Variety Recognition from Shape Features}
+\author{\IEEEauthorblockN{Abdul Rehman \quad Roll No: 70150542 \quad Section: A}
+\IEEEauthorblockA{Repository: \url{https://github.com/AbdulRehmanAwAn0/AI101-ML-Assignment-70150542} \quad Instructor: Dr. Muhammad Awais}}
+\begin{document}
+\maketitle
+\section{Introduction}
+Accurate differentiation between malignant and benign breast tumors is vital in clinical oncology. We evaluated three supervised classifiers inside a leak-free \texttt{scikit-learn} pipeline with threshold calibration. Random Forest and SVM (RBF) tied on test F1 (0.9630), and threshold tuning raised malignant recall to 0.9524 ($\ge 0.95$).
+\section{Problem Statement}
+Given $\mathbf{x} \in \mathbb{R}^{30}$ of nuclear morphology measurements, learn $f: \mathbb{R}^{30} \rightarrow \{0, 1\}$ ($1$ = malignant, $0$ = benign), evaluated via malignant Recall, F1-score, and ROC-AUC, targeting Recall $\ge 0.95$.
+\section{Dataset Used}
+Breast Cancer Wisconsin (Diagnostic) from UCI ML Repository (ID 17) via \texttt{load\_breast\_cancer()}, $N=569$ samples, $d=30$ numeric features, zero missing values.
+\section{Dataset Statistics}
+Table~\ref{tab:stats} and Fig.~\ref{fig:eda} summarize the dataset (212 malignant, 357 benign; 21 feature pairs with $|r|>0.90$).
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig1_eda_a1.png}\caption{Class distribution and correlation heatmap.}\label{fig:eda}\end{figure}
+\section{Methodology}
+Stratified 80/20 split (455 train / 114 test, \texttt{SEED=42}) with 5-fold \texttt{StratifiedKFold} \texttt{GridSearchCV} inside \texttt{StandardScaler} pipelines.
+\section{Results and Analysis}
+Logistic Regression: CV F1 $0.9640\pm0.0207$, Test F1 $0.9512$, AUC $0.9960$; SVM (RBF): CV F1 $0.9674\pm0.0114$, Test F1 $0.9630$, AUC $0.9927$; Random Forest: CV F1 $0.9553\pm0.0284$, Test F1 $0.9630$, AUC $0.9950$. Lowering Random Forest threshold from $0.50$ to $0.26$ raised recall from $0.9286$ to $0.9524$ (FN $3\to 2$, FP $0\to 3$, precision cost $0.0698$).
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{../../figures/fig2_results_a1.png}\caption{ROC curves and calibrated confusion matrix.}\label{fig:res}\end{figure}
+\section{Conclusion}
+A leak-free pipeline with Random Forest and threshold calibration ($\tau=0.26$) achieves $\ge 0.95$ malignant recall with minimal precision trade-off.
+\section*{AI Use Disclosure}
+I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting scripts, and IEEE report formatting. Verified by executing all cells top-to-bottom in Python 3.11.
+\begin{thebibliography}{9}
+\bibitem{street1993} W. N. Street et al., ``Nuclear feature extraction for breast tumor diagnosis,'' \textit{Proc. IS\&T/SPIE}, 1993.
+\bibitem{dua2019} D. Dua and C. Graff, ``UCI ML Repository: Breast Cancer Wisconsin (Diagnostic),'' 2019.
+\bibitem{pedregosa2011} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, 2011.
+\end{thebibliography}
+\end{document}

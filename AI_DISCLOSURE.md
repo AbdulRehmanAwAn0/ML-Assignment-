@@ -36,3 +36,8 @@ I used Google Gemini (Dec 2026) for Python pipeline boilerplate, plotting script
 
 ## Task C1 — English-to-Urdu Neural Machine Translation
 I used Google Gemini (Dec 2026) for PyTorch seq2seq boilerplate, SentencePiece BPE setup, plotting scripts, and Markdown structuring. The following parts were generated or substantially assisted by AI: notebook structure/cells and GRU+Luong Attention / MarianMT evaluation code. I verified this content by executing all notebook cells top-to-bottom in Python 3.11 and checking every reported metric (`sacreBLEU`, `chrF`, loss curves, and translation examples) against the notebook outputs. All experiments, results, and analysis in this task were produced and checked by me, and I take full responsibility for this work.
+
+---
+
+## Task C2 — Abstractive Summarisation of BBC News Articles (XSum)
+I used Google Gemini (Dec 2026) for PyTorch seq2seq and Hugging Face `t5-small` fine-tuning boilerplate, ROUGE evaluation scripts, and Markdown structuring. The following parts were generated or substantially assisted by AI: notebook structure/cells and Lead-1/GRU/T5-small evaluation code. I verified this content by executing all notebook cells top-to-bottom in Python 3.11 and checking every reported ROUGE score, loss curve, and summary example against the notebook outputs. All experiments, results, and analysis in this task were produced and checked by me, and I take full responsibility for this work.
